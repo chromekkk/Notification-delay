@@ -5,6 +5,7 @@ test_apk() {
   adb uninstall com.example.matchdelay >/dev/null 2>&1 || true
   adb logcat -c
   adb install "$apk"
+  adb shell pm grant com.example.matchdelay android.permission.POST_NOTIFICATIONS
   test -n "$(adb shell pm path com.example.matchdelay | tr -d '\r')"
   local launch_output
   launch_output="$(adb shell am start -W -n com.example.matchdelay/.MainActivity 2>&1 | tr -d '\r')"
