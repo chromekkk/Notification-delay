@@ -35,6 +35,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -156,7 +157,7 @@ private fun MatchDelayApp() {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("${wybrane.size} wybrane", color = Mint, style = MaterialTheme.typography.labelMedium)
                         Spacer(Modifier.width(8.dp))
-                        Switch(checked = enabled, onCheckedChange = { enabled = it; prefs.edit().putBoolean("delay_enabled", it).apply() }, colors = SwitchDefaults.colors(checkedThumbColor = Ink, checkedTrackColor = Mint))
+                        Switch(checked = enabled, onCheckedChange = { enabled = it; prefs.edit().putBoolean("delay_enabled", it).apply() }, modifier = Modifier.testTag("delay_enabled_switch"), colors = SwitchDefaults.colors(checkedThumbColor = Ink, checkedTrackColor = Mint))
                     }
                 }
                 Spacer(Modifier.height(8.dp))
