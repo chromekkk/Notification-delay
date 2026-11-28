@@ -65,7 +65,7 @@ fi
 
 unique_tag="match-delay-smoke-$(date +%s)-$RANDOM"
 unique_text="match-delay-e2e-$unique_tag"
-adb shell cmd notification post -t 'Match Delay smoke test' "$unique_tag" "$unique_text"
+adb shell cmd notification post -t MatchDelaySmokeTest "$unique_tag" "$unique_text"
 sleep 2
 
 # `cmd notification list` returns active notification keys, which include both
