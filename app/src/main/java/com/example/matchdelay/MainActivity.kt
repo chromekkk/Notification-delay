@@ -3,7 +3,9 @@ package com.example.matchdelay
 import android.Manifest
 import android.app.Activity
 import android.content.Context
+import android.content.ComponentName
 import android.content.Intent
+import android.app.NotificationManager
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -84,7 +86,14 @@ private fun MatchDelayApp() {
     var apps by remember { mutableStateOf<List<InstalledApp>>(emptyList()) }
     var query by remember { mutableStateOf("") }
     var perAppExpanded by remember { mutableStateOf<String?>(null) }
-    val listenerEnabled = remember(revision) { NotificationManagerCompat.getEnabledListenerPackages(context).contains(context.packageName) }
+    val listenerEnabled = remember(revision) {
+        if (Build.VERSION.SDK_INT >= 27) {
+            (context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager)
+                .isNotificationListenerAccessGranted(ComponentName(context, DelayNotificationListener::class.java))
+        } else {
+            NotificationManagerCompat.getEnabledListenerPackages(context).contains(context.packageName)
+        }
+    }
     val notificationPermission = Build.VERSION.SDK_INT < 33 || context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
 
     LaunchedEffect(Unit) {

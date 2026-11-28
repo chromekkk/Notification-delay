@@ -48,11 +48,6 @@ adb shell run-as com.example.matchdelay cp /data/local/tmp/match-delay-prefs.xml
 adb shell rm /data/local/tmp/match-delay-prefs.xml
 adb shell am start -W -n com.example.matchdelay/.MainActivity >/dev/null
 adb shell cmd notification allow_listener com.example.matchdelay/com.example.matchdelay.DelayNotificationListener
-listener_component='com.example.matchdelay/com.example.matchdelay.DelayNotificationListener'
-listener_settings="$(adb shell settings get secure enabled_notification_listeners | tr -d '\r')"
-echo "Enabled listeners: $listener_settings"
-grep -Eq 'com\.example\.matchdelay/([[:alnum:]_.]+)?DelayNotificationListener' <<< "$listener_settings"
-
 # Confirm the listener service connected before posting the sample notification.
 listener_ready=false
 for _ in {1..15}; do

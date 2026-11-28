@@ -31,6 +31,7 @@ class DelayNotificationListener : NotificationListenerService() {
     private val main = Handler(Looper.getMainLooper())
     private val waiting = ConcurrentHashMap<String, Runnable>()
     private lateinit var manager: NotificationManager
+    @Volatile private var listenerConnected = false
 
     override fun onCreate() {
         super.onCreate()
@@ -38,6 +39,16 @@ class DelayNotificationListener : NotificationListenerService() {
         if (android.os.Build.VERSION.SDK_INT >= 26) {
             manager.createNotificationChannel(NotificationChannel(DELAY_CHANNEL, "Delayed notifications", NotificationManager.IMPORTANCE_DEFAULT))
         }
+    }
+
+    override fun onListenerConnected() {
+        super.onListenerConnected()
+        listenerConnected = true
+    }
+
+    override fun onListenerDisconnected() {
+        listenerConnected = false
+        super.onListenerDisconnected()
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
@@ -74,7 +85,7 @@ class DelayNotificationListener : NotificationListenerService() {
             category = original.category,
         )
         val runnable = Runnable {
-            if (isListenerEnabled() && manager.areNotificationsEnabled() && manager.getNotificationChannel(DELAY_CHANNEL)?.importance != NotificationManager.IMPORTANCE_NONE) {
+            if (listenerConnected && manager.areNotificationsEnabled() && manager.getNotificationChannel(DELAY_CHANNEL)?.importance != NotificationManager.IMPORTANCE_NONE) {
                 try {
                     // The key is the tag, so hash collisions cannot replace another app's alert.
                     manager.notify(key, 0, rebuild(snapshot))
@@ -85,8 +96,6 @@ class DelayNotificationListener : NotificationListenerService() {
         waiting[key] = runnable
         main.postDelayed(runnable, delaySeconds * 1000L)
     }
-
-    private fun isListenerEnabled() = android.provider.Settings.Secure.getString(contentResolver, "enabled_notification_listeners")?.contains(packageName) == true
 
     private data class PendingNotification(
         val source: String,
