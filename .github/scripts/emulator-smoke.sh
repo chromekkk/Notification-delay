@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-set -euo pipefail
+set -euxo pipefail
 test_apk() {
   local apk="$1"
   adb uninstall com.example.matchdelay >/dev/null 2>&1 || true
@@ -50,7 +50,8 @@ adb shell am start -W -n com.example.matchdelay/.MainActivity >/dev/null
 adb shell cmd notification allow_listener com.example.matchdelay/com.example.matchdelay.DelayNotificationListener
 listener_component='com.example.matchdelay/com.example.matchdelay.DelayNotificationListener'
 listener_settings="$(adb shell settings get secure enabled_notification_listeners | tr -d '\r')"
-grep -Fq "$listener_component" <<< "$listener_settings"
+echo "Enabled listeners: $listener_settings"
+grep -Eq 'com\.example\.matchdelay/([[:alnum:]_.]+)?DelayNotificationListener' <<< "$listener_settings"
 
 # Confirm the listener service connected before posting the sample notification.
 listener_ready=false
