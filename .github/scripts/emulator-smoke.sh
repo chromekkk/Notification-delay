@@ -63,28 +63,29 @@ if [[ "$listener_ready" != true ]]; then
   exit 1
 fi
 
-unique_text="match-delay-e2e-$(date +%s)-$RANDOM"
-adb shell cmd notification post -t 'Match Delay smoke test' match-delay-smoke "$unique_text"
+unique_tag="match-delay-smoke-$(date +%s)-$RANDOM"
+unique_text="match-delay-e2e-$unique_tag"
+adb shell cmd notification post -t 'Match Delay smoke test' "$unique_tag" "$unique_text"
 sleep 2
 
-# Count active NotificationRecord blocks containing our payload. The shell's
-# source notification must be cancelled immediately and the app copy must not
-# exist until the configured five-second delay expires.
+# `cmd notification list` returns active notification keys, which include both
+# the posting package and tag. Unlike `dumpsys`, this avoids parsing/redaction
+# differences in notification extras across Android releases.
+notification_keys() {
+  adb shell cmd notification list | tr -d '\r'
+}
 notification_count() {
   local app_only="${1:-false}"
-  adb shell dumpsys notification --noredact | tr -d '\r' | awk -v token="$unique_text" -v app_only="$app_only" '
-    /NotificationRecord\(/ {
-      if (seen && hit && (app_only != "true" || is_app)) count++
-      seen = 1
-      hit = 0
-      is_app = index($0, "pkg=com.example.matchdelay") > 0
-    }
-    seen && index($0, token) { hit = 1 }
-    END {
-      if (seen && hit && (app_only != "true" || is_app)) count++
-      print count + 0
-    }
+  notification_keys | awk -v tag="$unique_tag" -v app_only="$app_only" '
+    index($0, tag) && (app_only != "true" || index($0, "com.example.matchdelay")) { count++ }
+    END { print count + 0 }
   '
+}
+app_post_count() {
+  adb shell dumpsys notification --noredact |
+    sed -n "/key='com.example.matchdelay'/,/}/p" |
+    sed -n 's/.*numPostedByApp=\([0-9]*\).*/\1/p' |
+    head -n 1
 }
 early_count="$(notification_count)"
 if [[ "$early_count" != 0 ]]; then
@@ -97,7 +98,13 @@ delivered_count="$(notification_count true)"
 all_delivered_count="$(notification_count)"
 if [[ "$delivered_count" != 1 || "$all_delivered_count" != 1 ]]; then
   echo "Expected one Match Delay notification and no source notification; found app=$delivered_count total=$all_delivered_count" >&2
-  adb shell dumpsys notification --noredact | tail -n 160 >&2
+  notification_keys >&2
+  exit 1
+fi
+posted_count="$(app_post_count)"
+if [[ "$posted_count" != 1 ]]; then
+  echo "Expected exactly one notification posted by Match Delay, found ${posted_count:-unknown}" >&2
+  adb shell dumpsys notification --noredact | tail -n 80 >&2
   exit 1
 fi
 
@@ -106,9 +113,11 @@ fi
 sleep 6
 final_count="$(notification_count true)"
 all_final_count="$(notification_count)"
-if [[ "$final_count" != 1 || "$all_final_count" != 1 ]]; then
-  echo "Delayed notification recursed or disappeared (active records: $final_count)" >&2
-  adb shell dumpsys notification --noredact | tail -n 160 >&2
+final_posted_count="$(app_post_count)"
+if [[ "$final_count" != 1 || "$all_final_count" != 1 || "$final_posted_count" != "$posted_count" ]]; then
+  echo "Delayed notification recursed or disappeared (app=$final_count total=$all_final_count posted=$final_posted_count)" >&2
+  notification_keys >&2
+  adb shell dumpsys notification --noredact | tail -n 80 >&2
   exit 1
 fi
 echo "Verified shell notification is delayed and delivered once: $unique_text"
