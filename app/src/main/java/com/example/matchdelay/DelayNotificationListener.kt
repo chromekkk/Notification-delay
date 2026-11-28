@@ -11,6 +11,21 @@ import android.service.notification.StatusBarNotification
 import androidx.core.app.NotificationCompat
 import java.util.concurrent.ConcurrentHashMap
 
+/** Pure policy for deciding whether a posted notification should be held. */
+internal fun shouldDelayNotification(
+    sourcePackage: String,
+    ownPackage: String,
+    selectedPackages: Set<String>,
+    delayEnabled: Boolean,
+    notificationsEnabled: Boolean,
+    delayChannelEnabled: Boolean,
+    ongoing: Boolean,
+    groupSummary: Boolean,
+    delaySeconds: Int,
+): Boolean = sourcePackage != ownPackage && delayEnabled && notificationsEnabled &&
+    delayChannelEnabled && !ongoing && !groupSummary && sourcePackage in selectedPackages &&
+    delaySeconds > 0
+
 /** Holds notification payloads in process memory only; settings are stored separately. */
 class DelayNotificationListener : NotificationListenerService() {
     private val main = Handler(Looper.getMainLooper())
@@ -26,14 +41,21 @@ class DelayNotificationListener : NotificationListenerService() {
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
-        if (sbn.packageName == packageName || !manager.areNotificationsEnabled() || manager.getNotificationChannel(DELAY_CHANNEL)?.importance == NotificationManager.IMPORTANCE_NONE || sbn.isOngoing || sbn.notification.flags and Notification.FLAG_GROUP_SUMMARY != 0) return
         val prefs = getSharedPreferences(MainActivity.PREFS, MODE_PRIVATE)
-        if (!prefs.getBoolean("delay_enabled", true)) return
         val selected = prefs.getStringSet(MainActivity.KEY_SELECTED, emptySet()) ?: emptySet()
-        if (sbn.packageName !in selected) return
-
         val delaySeconds = prefs.getInt(MainActivity.appDelayKey(sbn.packageName), prefs.getInt(MainActivity.KEY_GLOBAL_DELAY, 30))
-        if (delaySeconds <= 0) return
+        val channelEnabled = manager.getNotificationChannel(DELAY_CHANNEL)?.importance != NotificationManager.IMPORTANCE_NONE
+        if (!shouldDelayNotification(
+                sourcePackage = sbn.packageName,
+                ownPackage = packageName,
+                selectedPackages = selected,
+                delayEnabled = prefs.getBoolean("delay_enabled", true),
+                notificationsEnabled = manager.areNotificationsEnabled(),
+                delayChannelEnabled = channelEnabled,
+                ongoing = sbn.isOngoing,
+                groupSummary = sbn.notification.flags and Notification.FLAG_GROUP_SUMMARY != 0,
+                delaySeconds = delaySeconds,
+            )) return
 
         // Cancel the original immediately; its text and metadata remain only in this process's memory.
         try { cancelNotification(sbn.key) } catch (_: Exception) { return }
