@@ -6,7 +6,6 @@ on:
 
 permissions:
   contents: read
-  actions: read
 
 jobs:
   build:
@@ -93,16 +92,6 @@ jobs:
           name: match-delay-debug-apk
           path: artifacts
 
-      - name: Download original failing APK
-        if: matrix.api-level == 35
-        uses: actions/download-artifact@v4
-        with:
-          artifact-ids: 15267656092
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          run-id: 46155405309
-          repository: ${{ github.repository }}
-          path: original-failing-apk
-
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -116,4 +105,4 @@ jobs:
           target: google_apis
           arch: x86_64
           disable-animations: true
-          script: bash .github/scripts/emulator-smoke.sh ${{ matrix.api-level }}
+          script: bash .github/scripts/emulator-smoke.sh
