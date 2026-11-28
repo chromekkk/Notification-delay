@@ -1,0 +1,73 @@
+name: Android CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Run tests and build debug APK
+        run: ./gradlew --no-daemon testDebugUnitTest assembleDebug
+
+      - name: Verify merged manifest has no INTERNET permission
+        shell: bash
+        run: |
+          manifest="$(find app/build/intermediates/merged_manifest -name AndroidManifest.xml -print -quit)"
+          if [[ -z "$manifest" ]]; then
+            echo "Merged AndroidManifest.xml not found" >&2
+            exit 1
+          fi
+          python3 - "$manifest" <<'PY'
+          import sys
+          import xml.etree.ElementTree as ET
+
+          android = "{http://schemas.android.com/apk/res/android}"
+          root = ET.parse(sys.argv[1]).getroot()
+          internet = [
+              node.get(android + "name")
+              for node in root.findall("uses-permission")
+              if node.get(android + "name") == "android.permission.INTERNET"
+          ]
+          if internet:
+              raise SystemExit("Merged manifest unexpectedly declares android.permission.INTERNET")
+          print("Verified: merged manifest does not declare android.permission.INTERNET")
+          PY
+
+      - name: Inspect APK permissions
+        shell: bash
+        run: |
+          set -euo pipefail
+          aapt="$(find "$ANDROID_HOME/build-tools" -name aapt -type f | sort -V | tail -1)"
+          test -x "$aapt"
+          "$aapt" dump permissions app/build/outputs/apk/debug/app-debug.apk | tee apk-permissions.txt
+          if grep -q "android.permission.INTERNET" apk-permissions.txt; then
+            echo "APK requests INTERNET" >&2
+            exit 1
+          fi
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: match-delay-debug-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
